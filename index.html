@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cicloturismo</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+body{font-family:Arial,sans-serif;background:#f5f7fa;margin:0;}
+header{background:#1565c0;color:white;text-align:center;padding:20px;}
+.wrap{display:flex;gap:15px;max-width:1300px;margin:15px auto;padding:0 15px;}
+#lista{width:280px;background:white;border-radius:12px;padding:15px;box-shadow:0 2px 8px rgba(0,0,0,0.1);}
+#mappa{flex:1;height:70vh;min-height:400px;border-radius:12px;}
+.giro{border-bottom:1px solid #e0e0e0;padding:10px 0;}
+.giro label{font-weight:bold;cursor:pointer;}
+.stats{color:#555;font-size:0.9em;margin:4px 0 0 24px;}
+@media (max-width:800px){.wrap{flex-direction:column;}#lista{width:auto;}}
+</style>
+</head>
+<body>
+<header><h1>Cicloturismo</h1><p>I miei giri in bici</p></header>
+<div class="wrap">
+  <div id="lista"><p>Caricamento giri...</p></div>
+  <div id="mappa"></div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+var mappa = L.map('mappa');
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 18, attribution: '&copy; OpenStreetMap'
+}).addTo(mappa);
+var colori = ['#1565c0','#e53935','#43a047','#fb8c00','#8e24aa','#00897b','#6d4c41','#d81b60'];
+var tutti = [];
+var limiti = null;
+
+fetch('data/indice.json').then(function(r){return r.json();}).then(function(indice){
+  var lista = document.getElementById('lista');
+  lista.innerHTML = '';
+  return Promise.all(indice.map(function(nome, i){
+    return fetch('data/' + nome + '.json').then(function(r){return r.json();}).then(function(g){
+      var linea = L.polyline(g.percorso, {color: colori[i % colori.length], weight: 4}).addTo(mappa);
+      linea.bindTooltip(g.nome);
+      tutti.push(linea);
+      limiti = limiti ? limiti.extend(linea.getBounds()) : linea.getBounds();
+      var div = document.createElement('div');
+      div.className = 'giro';
+      div.innerHTML = '<label><input type="checkbox" checked> <span style="color:' + colori[i % colori.length] + '">&#9632;</span> ' + g.nome + '</label>' +
+        '<div class="stats">' + g.km.toLocaleString('it-IT') + ' km · ' + g.dislivello + ' m di dislivello</div>';
+      div.querySelector('input').addEventListener('change', function(e){
+        if (e.target.checked) { linea.addTo(mappa); } else { mappa.removeLayer(linea); }
+      });
+      lista.appendChild(div);
+    });
+  })).then(function(){
+    if (limiti) mappa.fitBounds(limiti, {padding:[20,20]});
+  });
+}).catch(function(){
+  document.getElementById('lista').innerHTML = '<p>Impossibile caricare i giri.</p>';
+});
+</script>
+</body>
+</html>
